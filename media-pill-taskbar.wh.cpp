@@ -25,6 +25,9 @@ Embeds a compact pill media controller natively inside the Windows 11 taskbar (`
 - hideWhenIdle: false
   $name: Ocultar si no hay reproducción
   $description: Oculta la cápsula cuando no hay ninguna sesión multimedia activa.
+- showBorder: false
+  $name: Mostrar borde de la cápsula
+  $description: Muestra un borde fino translúcido alrededor de la cápsula multimedia.
 */
 // ==/WindhawkModSettings==
 
@@ -95,6 +98,7 @@ namespace wuxs = winrt::Windows::UI::Xaml::Shapes;
 // ---------------------------------------------------------------------------
 static struct {
     bool hideWhenIdle = false;
+    bool showBorder = false;
 } g_settings;
 
 static void DebugLog(const wchar_t*, bool = false) {}
@@ -242,6 +246,7 @@ static HANDLE g_mediaActionEvent = nullptr;
 static wuxc::Panel g_injectedParent{nullptr};
 static wuxc::Grid g_pillContainer{nullptr};
 static wuxc::Canvas g_artHost{nullptr};
+static wuxc::Border g_pillBorder{nullptr};
 static wuxc::StackPanel g_controlsPanel{nullptr};
 static wuxs::Path g_progressArc{nullptr};
 static wuxm::ArcSegment g_arcSeg{nullptr};
@@ -994,6 +999,10 @@ static void RefreshUiFromMediaSnapshot() {
     } else {
         g_pillContainer.Visibility(wux::Visibility::Visible);
     }
+    if (g_pillBorder) {
+        g_pillBorder.Visibility(g_settings.showBorder ? wux::Visibility::Visible
+                                                      : wux::Visibility::Collapsed);
+    }
 
     if (thumbChanged) {
         UpdateThumbnailOnUi(std::move(snap.thumbBytes));
@@ -1113,12 +1122,15 @@ static wuxc::Grid BuildCapsuleWidget() {
     g_artHost = artHost;
     root.Children().Append(artHost);
 
-    // 4. Glassy highlight border (no dark gradient over album art)
+    // 3. Optional glassy highlight border
     wuxc::Border overlay;
     overlay.CornerRadius({17.0, 17.0, 17.0, 17.0});
     overlay.BorderThickness({1.0, 1.0, 1.0, 1.0});
     overlay.BorderBrush(wuxm::SolidColorBrush({55, 255, 255, 255}));
+    overlay.Visibility(g_settings.showBorder ? wux::Visibility::Visible
+                                             : wux::Visibility::Collapsed);
     overlay.IsHitTestVisible(false);
+    g_pillBorder = overlay;
     root.Children().Append(overlay);
 
     // 4. Centered controls: Prev + Play/Pause + Next
@@ -1339,6 +1351,7 @@ static void RemovePillFromTaskbar() {
     g_injectedParent = nullptr;
     g_pillContainer = nullptr;
     g_artHost = nullptr;
+    g_pillBorder = nullptr;
     g_controlsPanel = nullptr;
     g_progressArc = nullptr;
     g_arcSeg = nullptr;
@@ -1710,6 +1723,7 @@ static HWND WINAPI CreateWindowExW_Hook(
 // ---------------------------------------------------------------------------
 static void LoadSettings() {
     g_settings.hideWhenIdle = Wh_GetIntSetting(L"hideWhenIdle") != 0;
+    g_settings.showBorder = Wh_GetIntSetting(L"showBorder") != 0;
 }
 
 BOOL Wh_ModInit() {
